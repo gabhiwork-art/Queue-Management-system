@@ -543,14 +543,6 @@ Tests use temporary SQLite databases, separate from the local demo database. Fix
 
 The local database lives in `instance/`. Deleting it deletes local records; recreating the database requires running migrations again.
 
-## What to Push to GitHub
-
-| Commit | Keep local — covered by `.gitignore` |
-|---|---|
-| `app/`, `tests/`, `migrations/` | `.venv/`, `.myvenv/` |
-| `run.py`, `config.py`, `requirements.txt`, `pytest.ini` | `instance/` and SQLite WAL/SHM files |
-| Documentation and `.gitignore` | `.env`, `__pycache__/`, `.pytest_cache/`, Python bytecode |
-
 For a longer walkthrough, see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).
 
 ## Known Limitations

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Register — {{ camp.title }} | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="eyebrow">Registration</span>
+    <h1 class="page-title mb-1">{{ camp.title }}</h1>
+    <p class="text-muted mb-0">{{ camp.date }} · {{ camp.description }}</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        {% if camp.is_full %}
+        <div class="alert alert-warning">
+            <strong>This camp is full.</strong> Registration is closed.
+        </div>
+        {% endif %}
+
+        <form method="POST" class="card form-card">
+            <div class="card-body p-4 p-lg-5">
+                <h2 class="form-section-title">Your details</h2>
+
+                <div class="mb-3">
+                    <label for="name" class="form-label">Name</label>
+                    <input type="text" class="form-control" id="name" name="name"
+                           maxlength="25" placeholder="Your full name" required>
+                </div>
+                <div class="mb-3">
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="email" name="email"
+                           maxlength="30" placeholder="you@example.com" required>
+                </div>
+                <div class="mb-3">
+                    <label for="phone" class="form-label">Phone (10 digits)</label>
+                    <input type="text" class="form-control" id="phone" name="phone"
+                           inputmode="numeric" pattern="[0-9]{10}" minlength="10"
+                           maxlength="10" title="Enter a 10-digit phone number"
+                           placeholder="9876543210" required>
+                </div>
+
+                {% if slot_options %}
+                <div class="mb-3">
+                    <label for="slot_start" class="form-label">Time slot</label>
+                    <select class="form-select" id="slot_start" name="slot_start" required>
+                        {% for slot in slot_options %}
+                        <option value="{{ slot.value }}" {% if slot.full %}disabled{% endif %}>
+                            {{ slot.label }} — {{ slot.remaining }} spot{{ '' if slot.remaining == 1 else 's' }} left{% if slot.full %} (full){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    {% if slot_options|selectattr('full')|list|length == slot_options|length %}
+                        <div class="form-text text-danger">All time slots are full.</div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <div class="d-flex flex-wrap gap-2 pt-2">
+                    <button type="submit" class="btn btn-success px-4"
+                            {% if camp.is_full %}disabled{% endif %}>
+                        <i class="bi bi-ticket-perforated me-1"></i>Register
+                    </button>
+                    <a href="{{ url_for('Events') }}" class="btn btn-outline-secondary">
+                        Back to camps
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-body p-4">
+                <span class="feature-icon"><i class="bi bi-info-circle"></i></span>
+                <h2 class="h6">Camp details</h2>
+                <ul class="list-unstyled small vstack gap-3 mb-4">
+                    <li class="d-flex gap-2">
+                        <i class="bi bi-calendar3 text-primary"></i>
+                        <span><strong class="d-block">Date</strong>{{ camp.date }}</span>
+                    </li>
+                    <li class="d-flex gap-2">
+                        <i class="bi bi-hash text-primary"></i>
+                        <span><strong class="d-block">Queue prefix</strong>{{ camp.queue_prefix }}-001</span>
+                    </li>
+                    {% if camp.capacity is not none %}
+                    <li class="d-flex gap-2">
+                        <i class="bi bi-people text-primary"></i>
+                        <span>
+                            <strong class="d-block">Capacity</strong>
+                            {{ camp.registered_count }} / {{ camp.capacity }} registered
+                        </span>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                {% if camp.capacity is not none %}
+                    {% set pct = ((camp.registered_count / camp.capacity) * 100)|round|int %}
+                    <div class="capacity-block mb-3">
+                        <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Spots filled</span>
+                            <span>{{ [pct, 100]|min }}%</span>
+                        </div>
+                        <div class="progress" role="progressbar"
+                             aria-valuenow="{{ camp.registered_count }}"
+                             aria-valuemin="0" aria-valuemax="{{ camp.capacity }}">
+                            <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 75 %}bg-warning{% else %}bg-success{% endif %}"
+                                 style="width: {{ [pct, 100]|min }}%"></div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <p class="text-muted small mb-0">
+                    After registering you will receive a queue number and a token
+                    to track your turn from <strong>My queue</strong>.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

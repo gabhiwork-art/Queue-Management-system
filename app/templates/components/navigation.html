@@ -1,0 +1,72 @@
+<nav class="navbar navbar-expand-lg app-navbar sticky-top">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('home') }}">
+            <span class="brand-mark"><i class="bi bi-heart-pulse-fill"></i></span>
+            <span class="brand-text">Doc Camps</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#mainNav" aria-controls="mainNav"
+                aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}"
+                       href="{{ url_for('home') }}">
+                        <i class="bi bi-house-door me-1"></i>Home
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint in ['Events', 'add_event', 'edit_event', 'staff_queue', 'walk_in', 'stations'] %}active{% endif %}"
+                       href="{{ url_for('Events') }}">
+                        <i class="bi bi-calendar2-week me-1"></i>Camps
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'my_camps' %}active{% endif %}"
+                       href="{{ url_for('my_camps') }}">
+                        <i class="bi bi-ticket-perforated me-1"></i>My queue
+                    </a>
+                </li>
+                {% if session.get('role') in ['admin', 'staff'] %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'registrations' %}active{% endif %}"
+                       href="{{ url_for('registrations') }}">
+                        <i class="bi bi-list-check me-1"></i>Registrations
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'employees' %}active{% endif %}"
+                       href="{{ url_for('employees') }}">
+                        <i class="bi bi-people me-1"></i>Staff
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                {% if session.get('user_id') %}
+                    <span class="user-chip d-none d-sm-inline-flex align-items-center gap-2">
+                        <span class="avatar avatar-sm">{{ session['name'][:1]|upper }}</span>
+                        <span class="small lh-sm">
+                            <strong>{{ session['name'] }}</strong>
+                            <span class="text-muted d-block" style="font-size: .7rem;">{{ session.get('role')|capitalize }}</span>
+                        </span>
+                    </span>
+                    <form method="POST" action="{{ url_for('logout') }}" class="d-inline">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-box-arrow-right me-1"></i>Logout
+                        </button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm px-3">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Staff login
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</nav>

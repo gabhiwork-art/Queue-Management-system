@@ -1,0 +1,17 @@
+# Virtual environments
+.venv/
+.myvenv/
+myvenv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local database
+instance/
+*.db-wal
+*.db-shm
+
+# Environment overrides
+.env

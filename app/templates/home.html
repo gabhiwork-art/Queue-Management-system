@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Home | Doc Camps{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="hero-kicker">
+                <i class="bi bi-broadcast-pin"></i>
+                Live queue management
+            </span>
+            <h1 class="hero-title">A calmer, clearer way to run your health camp.</h1>
+            <p class="hero-subtitle">
+                Register patients, call the next person, move them between stations,
+                and keep everyone informed — without the clipboard chaos.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('Events') }}" class="btn btn-light btn-lg px-4">
+                    <i class="bi bi-calendar2-week me-2"></i>Browse camps
+                </a>
+                <a href="{{ url_for('my_camps') }}" class="btn btn-outline-light btn-lg px-4">
+                    <i class="bi bi-ticket-perforated me-2"></i>Check my queue
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="hero-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-uppercase small text-muted fw-semibold">Now serving</span>
+                    <span class="badge text-bg-light text-dark">Sample board</span>
+                </div>
+                <div class="hero-queue-number">A-014</div>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="text-muted small">Next up</span>
+                    <div class="d-flex gap-2">
+                        <span class="queue-pill">A-015</span>
+                        <span class="queue-pill">A-016</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-4 mt-1">
+    <div class="col-md-4">
+        <div class="feature-card">
+            <span class="feature-icon"><i class="bi bi-person-plus-fill"></i></span>
+            <h2 class="h5">Register in seconds</h2>
+            <p class="text-muted mb-0">
+                Patients choose a camp, pick a time slot when available, and receive
+                a queue number instantly.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="feature-card">
+            <span class="feature-icon"><i class="bi bi-hourglass-split"></i></span>
+            <h2 class="h5">Track your turn</h2>
+            <p class="text-muted mb-0">
+                The patient portal shows the queue number, people ahead, estimated
+                wait, and a clear “please go to” prompt when called.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="feature-card">
+            <span class="feature-icon"><i class="bi bi-people-fill"></i></span>
+            <h2 class="h5">Run a smooth floor</h2>
+            <p class="text-muted mb-0">
+                Staff can call the next patient, manage stations, handle walk-ins,
+                and keep the public display board up to date.
+            </p>
+        </div>
+    </div>
+</section>
+
+{% if session.get('role') in ['admin', 'staff'] %}
+<section class="mt-4">
+    <div class="card border-0">
+        <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="eyebrow">Staff shortcuts</span>
+                <h2 class="h5 mb-1">Ready for the next patient?</h2>
+                <p class="text-muted mb-0">Open a camp to manage its queue and stations.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('Events') }}" class="btn btn-primary">
+                    <i class="bi bi-calendar2-week me-1"></i>Open camps
+                </a>
+                <a href="{{ url_for('registrations') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-list-check me-1"></i>Registrations
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,346 @@
+# Doc Camps — Digital Queue Management
+
+A Flask web app for running health/medical camps. Public visitors register for a camp and receive a queue number. Staff check people in, call the next person, move patients between stations, and complete visits. A public display board shows queue numbers only.
+
+## Features
+
+- **Camp management** — admins and staff create camps; admins edit capacity, time slots, and stations.
+- **Queue numbers** — every registration gets a sequential per-camp number displayed as `{queue_prefix}-{number:03d}` (for example `A-001`).
+- **Queue lifecycle** — `Registered → Waiting → Called → In Consultation → Completed`, plus `No-show` and `Cancelled`. Invalid transitions are rejected with a flash message.
+- **Priority ordering** — `Emergency` (weight 2), `Senior citizen` / `Pregnant` / `Disabled` (weight 1), and `Normal` (weight 0). Ties are ordered by check-in time, then registration id.
+- **Staff queue console** — per-camp, per-station waiting lists, Call Next, Recall, Start Consultation, Complete, No-show, Cancel, and Send to next station.
+- **Public display board** — big queue numbers per station with automatic polling from a privacy-safe JSON API.
+- **Patient status** — `/my-camps` shows queue number, status, people ahead, estimated wait, and a “Please go to …” banner when called.
+- **Walk-ins** — staff can check in a walk-in with an optional phone number and print a queue slip.
+- **Stations** — admin CRUD for station name, sequence, active counters, and active/inactive state. Camps without stations automatically get a default `Main` station. A station cannot be deactivated while patients are waiting, called, or in consultation there.
+- **Capacity and time slots** — optional camp capacity and slot configuration with race-safe counters. Cancelled registrations free capacity.
+- **Token lookup** — the existing 8-character hex token remains the private lookup key for `/my-camps`; one token is reused per phone number.
+- **Role-based access** — public visitor, `staff`, and `admin`. Existing access rules are preserved.
+- **Password hashing** — Werkzeug hashes; legacy plaintext passwords are upgraded on the next successful login.
+- **Migrations and tests** — Flask-Migrate/Alembic for every schema change and a pytest suite for queue logic, routes, capacity, concurrency, and APIs.
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.13, Flask 3.1 |
+| ORM | Flask-SQLAlchemy / SQLAlchemy 2 |
+| Migrations | Flask-Migrate / Alembic |
+| Database | SQLite by default; PostgreSQL supported through `DATABASE_URL` |
+| Templates | Jinja2 |
+| Frontend | Bootstrap 5 (CDN), custom CSS, vanilla JS |
+| Tests | pytest |
+
+## Project Structure
+
+```
+.
+├── run.py                       # App entry point
+├── config.py                    # Environment-based configuration
+├── requirements.txt
+├── pytest.ini
+├── PROMPT.md                    # Original task specification
+├── migrations/                  # Alembic migrations (baseline + queue schema)
+├── instance/
+│   └── camps_management.db      # Local SQLite database (not committed)
+├── tests/
+│   ├── conftest.py
+│   ├── test_api.py
+│   ├── test_queue_service.py
+│   └── test_routes.py
+└── app/
+    ├── __init__.py              # App factory and routes
+    ├── models.py                # Camps, Employees, Registrations, Station,
+    │                            # StationVisit, CampSlot, staff_events
+    ├── queue_service.py         # Queue lifecycle, ordering, ETA, capacity logic
+    ├── static/
+    │   ├── css/style.css        # Includes display-board and print styles
+    │   └── js/script.js
+    └── templates/
+        ├── base.html
+        ├── home.html
+        ├── components/navigation.html
+        ├── auth/login.html
+        ├── admin/               # employees, camps, edit camp, stations, assignments
+        ├── staff/               # registrations, queue console, walk-in, slip
+        ├── patient/             # register, my camps, display board
+        └── error/               # 404, 500
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10+ (developed with 3.13)
+- pip
+
+### Installation
+
+```bash
+cd "digital Queue Management app"
+
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+pip install -r requirements.txt
+```
+
+### Database Setup
+
+Migrations own the schema. Run them before starting the app:
+
+```bash
+export FLASK_APP=run.py
+flask db upgrade
+```
+
+This creates the SQLite database at `instance/camps_management.db` and applies every migration.
+
+If you have an **existing database created by the old `db.create_all()` version**, baseline it once and then apply the queue migration:
+
+```bash
+# Back up first.
+cp instance/camps_management.db instance/camps_management.db.bak
+
+# Mark the existing old schema as the baseline revision.
+flask db stamp e505a0f8ad06
+
+# Apply the queue lifecycle/data migration.
+flask db upgrade
+```
+
+The data migration converts old `Attended` statuses to `Completed`, backfills queue numbers per camp, and initializes capacity counters.
+
+### Run
+
+```bash
+python run.py
+```
+
+Open <http://127.0.0.1:5000>.
+
+The app seeds a default admin account if none exists. It does **not** create tables automatically; run `flask db upgrade` first.
+
+### Default Admin Credentials
+
+| Email | Password |
+|---|---|
+| `admin@test.com` | `admin123` |
+
+> Change this account before using the app outside local development. The seeded password is hashed. Existing plaintext passwords are upgraded on the next successful login.
+
+## Routes
+
+### Public
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | Home page |
+| GET | `/home/events` | List camps |
+| GET/POST | `/camps/<id>/register` | Register for a camp (slots shown when configured) |
+| GET/POST | `/my-camps` | Look up registrations by token |
+| GET | `/camps/<id>/display` | Public Now Serving display board |
+| GET | `/api/camps/<id>/queue` | Public, privacy-safe queue JSON |
+| GET | `/api/registrations/status?token=<token>` | Patient status JSON |
+
+### Staff and Admin
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/login` | Staff/admin login |
+| GET/POST | `/logout` | Clear session |
+| GET | `/staff/registrations` | View all registrations |
+| POST | `/staff/registrations/<id>/check-in` | Check in (`Registered → Waiting`) |
+| POST | `/staff/registrations/<id>/status` | Apply a valid lifecycle transition |
+| POST | `/staff/registrations/<id>/recall` | Recall a called patient |
+| POST | `/staff/registrations/<id>/start` | Start consultation |
+| POST | `/staff/registrations/<id>/complete` | Complete visit (writes StationVisit) |
+| POST | `/staff/registrations/<id>/no-show` | Mark no-show (writes StationVisit) |
+| POST | `/staff/registrations/<id>/cancel` | Cancel registration and free capacity |
+| POST | `/staff/registrations/<id>/send-next` | Complete current station, queue at next station |
+| GET | `/staff/registrations/<id>/slip` | Printable walk-in slip |
+| GET | `/staff/camps/<id>/queue` | Staff queue console |
+| POST | `/staff/camps/<id>/queue/call-next` | Atomically call the next waiting patient |
+| GET/POST | `/staff/camps/<id>/walk-in` | Create a walk-in registration |
+| GET | `/api/camps/<id>/staff-queue` | Authenticated staff queue JSON |
+
+### Admin
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/home/events/add_event` | Create a camp (staff can also create) |
+| GET/POST | `/home/events/<id>/edit` | Edit capacity, slots, and camp details |
+| GET | `/home/events/<id>/stations` | Manage stations |
+| POST | `/home/events/<id>/stations/add` | Add a station |
+| POST | `/home/events/<id>/stations/<sid>/edit` | Rename, reorder, set counters, activate/deactivate |
+| POST | `/home/events/<id>/stations/<sid>/toggle` | Activate/deactivate a station |
+| GET/POST | `/home/events/<id>/assign` | Assign staff to a camp |
+| GET/POST | `/home/employees` | Staff directory (read-only for staff) |
+| GET/POST | `/home/employees/add_staff` | Add a staff member |
+| POST | `/home/employees/delete_staff/<id>` | Delete a staff member |
+
+All new state-changing queue/camp actions are POST routes; the existing public GET routes are preserved.
+
+## Data Model
+
+- **Camps** — `id`, `title`, `date`, `description`, `queue_prefix`, `capacity`, `start_time`, `end_time`, `slot_minutes`, `slot_capacity`, `booked_count`.
+- **Employees** — `id`, `name`, `password`, `email`, `phone`, `role` (`admin` or `staff`).
+- **Registrations** — `id`, `name`, `email`, `phone`, `token`, `status`, `camp_id`, `queue_number`, `priority_label`, `station_id`, `checked_in_at`, `called_at`, `completed_at`, `is_walk_in`, `slot_start`.
+- **Station** — `id`, `camp_id`, `name`, `sequence`, `active_counters`, `is_active`.
+- **StationVisit** — `id`, `registration_id`, `station_id`, `called_at`, `completed_at`, `outcome` (`Completed` / `No-show`).
+- **CampSlot** — `id`, `camp_id`, `start_time`, `capacity`, `booked_count`.
+- **staff_events** — many-to-many join table between `Employees` and `Camps`.
+
+Constraints:
+
+- `registrations` has unique `(camp_id, queue_number)` and unique `(camp_id, phone)`.
+- `camp_slots` has unique `(camp_id, start_time)`.
+- `registrations.phone` is nullable so staff can create walk-ins without a phone.
+
+## Queue Lifecycle
+
+```
+Registered ──check-in──> Waiting ──Call Next──> Called ──Start──> In Consultation ──Complete──> Completed
+                              │                    │
+                              ├── No-show          ├── No-show
+                              └── Cancel           └── Cancel
+```
+
+- `Recall` keeps the status `Called` but resets `called_at`.
+- `Send to next station` writes a `StationVisit`, moves the patient to the next active station by sequence, sets status `Waiting`, resets `checked_in_at`, and clears `called_at` / `completed_at`. The queue number stays the same for the whole journey.
+- At the last station, Complete finishes the visit.
+
+Ordering everywhere is:
+
+```sql
+priority weight DESC, checked_in_at ASC, id ASC
+```
+
+## ETA
+
+`queue_service.estimate_wait(camp_id, station_id, people_ahead)`:
+
+1. Takes the last 20 `StationVisit` rows at that station with outcome `Completed`.
+2. Computes the mean of `completed_at - called_at`.
+3. Uses `DEFAULT_SERVICE_MINUTES` (default 5) when fewer than 3 samples exist.
+4. Returns `ceil(people_ahead * average / max(station.active_counters, 1))`.
+
+`people_ahead` counts waiting registrations ahead of the patient using the same ordering key. ETA is `None` for Completed, Cancelled, and No-show.
+
+## Capacity and Slots
+
+- `Camps.capacity` is nullable; blank means unlimited.
+- Public registration and walk-ins increment `Camps.booked_count` with a conditional `UPDATE ... WHERE booked_count < capacity`.
+- Cancelling decrements the counter, so capacity is reusable.
+- `CampSlot.booked_count` uses the same conditional-update pattern.
+- Public registration requires a valid slot when slots are configured; full slots are disabled in the dropdown and rejected server-side.
+- Walk-ins ignore slots but count toward camp capacity.
+- If the camp is full, staff see a warning. Admins can tick an override checkbox for a walk-in.
+- Queue numbers are allocated as `max(queue_number) + 1` inside the same transaction, protected by the unique `(camp_id, queue_number)` constraint and a retry loop.
+- The unique `(camp_id, phone)` constraint plus a retry/duplicate check prevents two simultaneous registrations with the same phone.
+
+SQLite runs in WAL mode with a busy timeout so the conditional updates work under concurrent requests. PostgreSQL uses the same conditional-update logic.
+
+## JSON APIs
+
+### Public queue
+
+`GET /api/camps/<id>/queue`
+
+```json
+{
+  "camp": {"id": 1, "title": "Free Health Camp", "prefix": "A"},
+  "stations": [
+    {
+      "id": 1,
+      "name": "Main",
+      "now_serving": ["A-001"],
+      "next_up": ["A-002", "A-003"],
+      "waiting_count": 2
+    }
+  ]
+}
+```
+
+Only queue numbers and station names are exposed. No names, phones, or emails.
+
+### Patient status
+
+`GET /api/registrations/status?token=ABC12345`
+
+Returns the first registration’s fields at the top level plus a `registrations` list for tokens shared across camps:
+
+```json
+{
+  "token": "ABC12345",
+  "camp_id": 1,
+  "camp_title": "Free Health Camp",
+  "queue_number": "A-003",
+  "status": "Waiting",
+  "priority_label": "Normal",
+  "station": "Main",
+  "people_ahead": 2,
+  "eta_minutes": 10,
+  "registrations": [
+    {
+      "camp_id": 1,
+      "camp_title": "Free Health Camp",
+      "queue_number": "A-003",
+      "status": "Waiting",
+      "station": "Main",
+      "people_ahead": 2,
+      "eta_minutes": 10
+    }
+  ]
+}
+```
+
+### Staff queue
+
+`GET /api/camps/<id>/staff-queue` requires a staff/admin session. It returns the same data as the staff console, including patient names for staff use.
+
+## Configuration
+
+Settings live in `config.py` and can be overridden with environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | development key | Flask session signing |
+| `DATABASE_URL` | `sqlite:///camps_management.db` | Database connection |
+| `FLASK_DEBUG` | `1` in `run.py` | Debug mode |
+| `DEFAULT_SERVICE_MINUTES` | `5` | ETA fallback when fewer than 3 samples |
+| `ETA_SAMPLE_SIZE` | `20` | Number of recent visits used for ETA |
+
+```bash
+SECRET_KEY="your-production-secret" \
+DATABASE_URL="sqlite:///camps_management.db" \
+FLASK_DEBUG=0 \
+DEFAULT_SERVICE_MINUTES=5 \
+python run.py
+```
+
+## Tests
+
+```bash
+source .venv/bin/activate
+pytest -q
+```
+
+The suite covers:
+
+- queue numbering and labels, duplicate phones, custom prefixes
+- lifecycle transitions, invalid transitions, recall, no-show visits
+- priority ordering and ETA math
+- sequential and concurrent Call Next atomicity
+- capacity/slot counters and the last-spot race
+- walk-ins, admin capacity override, station CRUD, send-to-next-station
+- public registration, check-in, display-board privacy, slot booking
+- public queue API, patient status API, staff API authentication
+
+## Known Limitations
+
+- No CSRF protection or rate limiting; add Flask-WTF and a limiter for production.
+- No pagination or search on the staff registration list.
+- SQLite is suitable for a single small camp; use PostgreSQL for heavier concurrent use.
+- Public display pages are unauthenticated by design and show queue numbers only.
+- The display board polls every 5 seconds; there is no websocket push.

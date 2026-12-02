@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Assign staff — {{ event.title }} | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="eyebrow">Camp team</span>
+    <h1 class="page-title mb-1">Assign staff</h1>
+    <p class="text-muted mb-0">{{ event.title }} · {{ event.date }}</p>
+</div>
+
+<form method="POST" class="card form-card">
+    <div class="card-body p-4 p-lg-5">
+        <h2 class="form-section-title">Select team members</h2>
+
+        {% if all_staff %}
+            <div class="row g-3">
+                {% for emp in all_staff %}
+                <div class="col-md-6">
+                    <label class="staff-option mb-0">
+                        <input class="form-check-input mt-0" type="checkbox"
+                               name="staff_ids" value="{{ emp.id }}"
+                               {% if emp in event.staff_members %}checked{% endif %}>
+                        <span class="avatar avatar-sm">{{ emp.name[:1]|upper }}</span>
+                        <span class="lh-sm">
+                            <strong class="d-block">{{ emp.name }}</strong>
+                            <span class="text-muted small">{{ emp.email }}</span>
+                        </span>
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="bi bi-people"></i>
+                <h2 class="h5 mt-3">No staff accounts yet</h2>
+                <p class="text-muted mb-3">Add a staff member before assigning a team.</p>
+                <a href="{{ url_for('add_staff') }}" class="btn btn-primary">
+                    <i class="bi bi-person-plus me-1"></i>Add staff
+                </a>
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 mt-4 pt-2">
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check2 me-1"></i>Save assignments
+            </button>
+            <a href="{{ url_for('Events') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Staff directory | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+        <span class="eyebrow">Team</span>
+        <h1 class="page-title mb-1">Staff directory</h1>
+        <p class="text-muted mb-0">
+            {{ staff|length }} team member{{ '' if staff|length == 1 else 's' }} registered.
+        </p>
+    </div>
+    {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('add_staff') }}" class="btn btn-primary">
+            <i class="bi bi-person-plus me-1"></i>Add staff
+        </a>
+    {% endif %}
+</div>
+
+{% if staff %}
+    <div class="row g-4">
+        {% for person in staff %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="avatar avatar-lg">{{ person.name[:1]|upper }}</span>
+                        <div class="min-w-0">
+                            <h2 class="h5 mb-1 text-truncate">{{ person.name }}</h2>
+                            <span class="badge {{ 'text-bg-primary' if person.role == 'admin' else 'text-bg-secondary' }}">
+                                {{ person.role|capitalize }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <ul class="list-unstyled text-muted small vstack gap-2 mb-3">
+                        <li class="text-truncate">
+                            <i class="bi bi-envelope me-2"></i>{{ person.email }}
+                        </li>
+                        <li>
+                            <i class="bi bi-telephone me-2"></i>{{ person.phone }}
+                        </li>
+                    </ul>
+
+                    {% if session.get('role') == 'admin' %}
+                    <form method="POST"
+                          action="{{ url_for('delete_staff', staff_id = person.id) }}"
+                          class="mt-auto"
+                          onsubmit="return confirm('Delete this employee?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="bi bi-trash3 me-1"></i>Delete staff member
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <i class="bi bi-people"></i>
+        <h2 class="h5 mt-3">No employees found</h2>
+        <p class="text-muted mb-3">Add your first staff member to start building the team.</p>
+        {% if session.get('role') == 'admin' %}
+            <a href="{{ url_for('add_staff') }}" class="btn btn-primary">
+                <i class="bi bi-person-plus me-1"></i>Add staff
+            </a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

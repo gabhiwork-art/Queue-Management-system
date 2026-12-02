@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Now Serving — {{ camp.title }}{% endblock %}
+
+{% block body_class %}display-body{% endblock %}
+{% block main_class %}display-main{% endblock %}
+
+{% block head %}
+<noscript><meta http-equiv="refresh" content="15"></noscript>
+{% endblock %}
+
+{% block nav %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="display-board" id="display-board"
+     data-camp-id="{{ camp.id }}"
+     data-api="{{ url_for('api_camp_queue', camp_id = camp.id) }}">
+    <header class="text-center mb-5">
+        <div class="display-brand mb-3">
+            <i class="bi bi-heart-pulse-fill"></i>
+            <span>Doc Camps · Live queue</span>
+        </div>
+        <h1 class="display-board-title">{{ camp.title }}</h1>
+        <div class="d-flex flex-wrap justify-content-center align-items-center gap-3">
+            <span class="text-muted">{{ camp.date }}</span>
+            <span class="display-live"><span class="live-dot"></span>Live</span>
+            <span class="display-clock" data-role="clock"></span>
+        </div>
+    </header>
+
+    {% for block in data %}
+    <section class="display-station mb-4" data-station-id="{{ block.station.id }}">
+        <h2 class="display-station-name" data-role="station-name">{{ block.station.name }}</h2>
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h3 class="display-label">Now serving</h3>
+                <div class="display-now" data-role="now-serving">
+                    {% for r in block.now_serving %}
+                        <span class="display-number">{{ r|queue_label }}</span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <h3 class="display-label">Next up</h3>
+                <div class="display-next" data-role="next-up">
+                    {% for r in block.next_up %}
+                        <span class="display-next-number">{{ r|queue_label }}</span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endfor %}
+                </div>
+                <p class="display-waiting">
+                    <span data-role="waiting-count">{{ block.waiting_count }}</span> waiting
+                </p>
+            </div>
+        </div>
+    </section>
+    {% else %}
+    <div class="display-station text-center">
+        <p class="display-label mb-2">Queue</p>
+        <p class="display-number">—</p>
+        <p class="display-waiting">Waiting for the first patient.</p>
+    </div>
+    {% endfor %}
+
+    <footer class="text-center mt-5">
+        <p class="text-muted small mb-0">
+            Please keep an eye on this board. Your number will appear when it is your turn.
+        </p>
+    </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const board = document.getElementById('display-board');
+
+    function tickClock() {
+        const clock = document.querySelector('[data-role="clock"]');
+        if (!clock) {
+            return;
+        }
+        clock.textContent = new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+    tickClock();
+    window.setInterval(tickClock, 30000);
+
+    if (!board || !window.fetch) {
+        return;
+    }
+
+    const apiUrl = board.dataset.api;
+
+    function renderNumbers(container, numbers, className) {
+        if (!container) {
+            return;
+        }
+        container.textContent = '';
+        if (!numbers.length) {
+            const empty = document.createElement('span');
+            empty.className = 'text-muted';
+            empty.textContent = '—';
+            container.appendChild(empty);
+            return;
+        }
+        numbers.forEach(function (number) {
+            const span = document.createElement('span');
+            span.className = className;
+            span.textContent = number;
+            container.appendChild(span);
+        });
+    }
+
+    async function refresh() {
+        try {
+            const response = await fetch(apiUrl, {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                return;
+            }
+            const data = await response.json();
+            const sections = board.querySelectorAll('.display-station');
+            if (sections.length !== data.stations.length) {
+                window.location.reload();
+                return;
+            }
+
+            data.stations.forEach(function (station, index) {
+                const section = sections[index];
+                if (section.dataset.stationId !== String(station.id)) {
+                    window.location.reload();
+                    return;
+                }
+                renderNumbers(
+                    section.querySelector('[data-role="now-serving"]'),
+                    station.now_serving,
+                    'display-number'
+                );
+                renderNumbers(
+                    section.querySelector('[data-role="next-up"]'),
+                    station.next_up,
+                    'display-next-number'
+                );
+                const stationName = section.querySelector('[data-role="station-name"]');
+                if (stationName) {
+                    stationName.textContent = station.name;
+                }
+                const waiting = section.querySelector('[data-role="waiting-count"]');
+                if (waiting) {
+                    waiting.textContent = station.waiting_count;
+                }
+            });
+        } catch (error) {
+            // Keep the last rendered board on transient network errors.
+        }
+    }
+
+    window.setInterval(refresh, 5000);
+})();
+</script>
+{% endblock %}

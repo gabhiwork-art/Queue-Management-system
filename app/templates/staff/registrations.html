@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Registrations | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+        <span class="eyebrow">Records</span>
+        <h1 class="page-title mb-1">Registrations</h1>
+        <p class="text-muted mb-0">
+            {{ regs|length }} registration{{ '' if regs|length == 1 else 's' }} across all camps.
+        </p>
+    </div>
+    <a href="{{ url_for('Events') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-calendar2-week me-1"></i>Back to camps
+    </a>
+</div>
+
+{% if regs %}
+<div class="card table-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Queue</th>
+                    <th>Camp</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in regs %}
+                <tr>
+                    <td><span class="badge text-bg-dark">{{ r|queue_label }}</span></td>
+                    <td class="fw-semibold">{{ r.camp.title }}</td>
+                    <td>{{ r.name }}</td>
+                    <td>{{ r.phone or '—' }}</td>
+                    <td>
+                        <span class="badge {% if r.priority_label == 'Emergency' %}text-bg-danger{% elif r.priority_label == 'Normal' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">
+                            {{ r.priority_label }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if r.status == STATUS_CALLED %}
+                            <span class="badge text-bg-warning">{{ r.status }}</span>
+                        {% elif r.status == STATUS_IN_CONSULTATION %}
+                            <span class="badge text-bg-info">{{ r.status }}</span>
+                        {% elif r.status == STATUS_COMPLETED %}
+                            <span class="badge text-bg-success">{{ r.status }}</span>
+                        {% elif r.status == STATUS_CANCELLED or r.status == STATUS_NO_SHOW %}
+                            <span class="badge text-bg-secondary">{{ r.status }}</span>
+                        {% elif r.status == STATUS_WAITING %}
+                            <span class="badge text-bg-primary">{{ r.status }}</span>
+                        {% else %}
+                            <span class="badge text-bg-light text-dark">{{ r.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="min-w-200">
+                        {% if r.status == STATUS_REGISTERED %}
+                        <form method="POST" action="{{ url_for('check_in', reg_id = r.id) }}" class="d-flex gap-1 mb-1">
+                            <select name="priority_label" class="form-select form-select-sm w-auto">
+                                {% for priority in priority_labels %}
+                                <option value="{{ priority }}" {% if priority == r.priority_label %}selected{% endif %}>{{ priority }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-success btn-sm">Check in</button>
+                        </form>
+                        {% endif %}
+
+                        {% set allowed = transitions.get(r.status, []) %}
+                        {% if allowed %}
+                        <form method="POST" action="{{ url_for('update_status', reg_id = r.id) }}" class="d-flex gap-1">
+                            <select name="status" class="form-select form-select-sm w-auto">
+                                {% for status in allowed %}
+                                    {% if status != r.status and not (r.status == STATUS_REGISTERED and status == STATUS_WAITING) %}
+                                    <option value="{{ status }}">{{ status }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Update</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+    <div class="empty-state">
+        <i class="bi bi-clipboard2-x"></i>
+        <h2 class="h5 mt-3">No registrations yet</h2>
+        <p class="text-muted mb-0">Registrations will appear here as patients sign up.</p>
+    </div>
+{% endif %}
+{% endblock %}

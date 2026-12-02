@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block title %}Stations — {{ camp.title }} | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+        <span class="eyebrow">Camp setup</span>
+        <h1 class="page-title mb-1">Stations</h1>
+        <p class="text-muted mb-0">{{ camp.title }} · {{ camp.date }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('staff_queue', camp_id = camp.id) }}" class="btn btn-primary">
+            <i class="bi bi-people me-1"></i>Queue console
+        </a>
+        <a href="{{ url_for('edit_event', event_id = camp.id) }}"
+           class="btn btn-outline-primary">
+            <i class="bi bi-pencil me-1"></i>Edit camp
+        </a>
+        <a href="{{ url_for('Events') }}" class="btn btn-outline-secondary">Back to camps</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-plus-circle text-primary"></i>
+        <strong>Add a station</strong>
+    </div>
+    <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('add_station', event_id = camp.id) }}"
+              class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="name" class="form-label">Station name</label>
+                <input type="text" class="form-control" id="name" name="name"
+                       maxlength="50" placeholder="Doctor 1" required>
+            </div>
+            <div class="col-md-2">
+                <label for="sequence" class="form-label">Sequence</label>
+                <input type="number" class="form-control" id="sequence" name="sequence"
+                       min="1" step="1" placeholder="Next">
+            </div>
+            <div class="col-md-2">
+                <label for="active_counters" class="form-label">Counters</label>
+                <input type="number" class="form-control" id="active_counters"
+                       name="active_counters" min="1" step="1" value="1">
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-plus-lg me-1"></i>Add station
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="section-label">Configured stations</div>
+
+{% if stations %}
+    <div class="row g-4">
+        {% for station in stations %}
+        <div class="col-xl-6">
+            <div class="card h-100 {% if not station.is_active %}opacity-75{% endif %}">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="station-index">{{ station.sequence }}</span>
+                        <strong>{{ station.name }}</strong>
+                    </div>
+                    <span class="badge {{ 'text-bg-success' if station.is_active else 'text-bg-secondary' }}">
+                        {{ 'Active' if station.is_active else 'Inactive' }}
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST"
+                          action="{{ url_for('edit_station', event_id = camp.id, station_id = station.id) }}"
+                          class="row g-3 align-items-end">
+                        <div class="col-sm-5">
+                            <label class="form-label" for="name-{{ station.id }}">Name</label>
+                            <input type="text" class="form-control" id="name-{{ station.id }}"
+                                   name="name" value="{{ station.name }}" maxlength="50" required>
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="sequence-{{ station.id }}">Sequence</label>
+                            <input type="number" class="form-control" id="sequence-{{ station.id }}"
+                                   name="sequence" value="{{ station.sequence }}" min="1" step="1">
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label" for="counters-{{ station.id }}">Counters</label>
+                            <input type="number" class="form-control" id="counters-{{ station.id }}"
+                                   name="active_counters" value="{{ station.active_counters }}"
+                                   min="1" step="1">
+                        </div>
+                        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       id="active-{{ station.id }}" name="is_active"
+                                       {% if station.is_active %}checked{% endif %}>
+                                <label class="form-check-label" for="active-{{ station.id }}">
+                                    Accepting patients
+                                </label>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-check2 me-1"></i>Save
+                                </button>
+                                <button type="submit" form="toggle-{{ station.id }}"
+                                        class="btn btn-sm {{ 'btn-outline-danger' if station.is_active else 'btn-outline-success' }}">
+                                    {{ 'Deactivate' if station.is_active else 'Activate' }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    <form id="toggle-{{ station.id }}" method="POST"
+                          action="{{ url_for('toggle_station', event_id = camp.id, station_id = station.id) }}">
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <i class="bi bi-signpost-split"></i>
+        <h2 class="h5 mt-3">No stations yet</h2>
+        <p class="text-muted mb-0">
+            A default “Main” station is used until you add one.
+        </p>
+    </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+
+{% block title %}Queue — {{ camp.title }} | Doc Camps{% endblock %}
+
+{% block content %}
+{% set ns = namespace(waiting = 0, serving = 0) %}
+{% for block in data.stations %}
+    {% set ns.waiting = ns.waiting + block.waiting|length %}
+    {% set ns.serving = ns.serving + block.now_serving|length %}
+{% endfor %}
+
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+        <span class="eyebrow">Live queue</span>
+        <h1 class="page-title mb-1">{{ camp.title }}</h1>
+        <p class="text-muted mb-0">
+            {{ camp.date }} · Prefix {{ camp.queue_prefix }}
+            {% if camp.capacity is not none %}
+                · {{ camp.registered_count }} / {{ camp.capacity }} registered
+                {% if camp.registered_count >= camp.capacity %}
+                    <span class="badge text-bg-danger ms-1">Full</span>
+                {% endif %}
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('walk_in', camp_id = camp.id) }}" class="btn btn-success">
+            <i class="bi bi-person-plus me-1"></i>Walk-in
+        </a>
+        <a href="{{ url_for('camp_display', camp_id = camp.id) }}" target="_blank"
+           class="btn btn-outline-dark">
+            <i class="bi bi-display me-1"></i>Display board
+        </a>
+        {% if session.get('role') == 'admin' %}
+            <a href="{{ url_for('stations', event_id = camp.id) }}" class="btn btn-outline-dark">
+                <i class="bi bi-signpost-split me-1"></i>Stations
+            </a>
+            <a href="{{ url_for('edit_event', event_id = camp.id) }}"
+               class="btn btn-outline-primary">
+                <i class="bi bi-pencil me-1"></i>Edit camp
+            </a>
+        {% endif %}
+        <a href="{{ url_for('registrations') }}" class="btn btn-outline-secondary">Registrations</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="stat-card">
+            <span class="stat-icon"><i class="bi bi-person-check"></i></span>
+            <div>
+                <div class="stat-value">{{ data.not_checked_in|length }}</div>
+                <div class="stat-label">Not checked in</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card">
+            <span class="stat-icon"><i class="bi bi-hourglass-split"></i></span>
+            <div>
+                <div class="stat-value">{{ ns.waiting }}</div>
+                <div class="stat-label">Waiting</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card">
+            <span class="stat-icon"><i class="bi bi-activity"></i></span>
+            <div>
+                <div class="stat-value">{{ ns.serving }}</div>
+                <div class="stat-label">Now serving</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card queue-section mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-person-lines-fill text-primary"></i>
+            <strong>Not yet checked in</strong>
+        </div>
+        <span class="badge text-bg-secondary">{{ data.not_checked_in|length }}</span>
+    </div>
+    <div class="card-body p-0">
+        {% if data.not_checked_in %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Queue</th>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Priority</th>
+                        <th>Check in</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in data.not_checked_in %}
+                    <tr>
+                        <td><span class="badge text-bg-dark">{{ r|queue_label }}</span></td>
+                        <td class="fw-semibold">{{ r.name }}</td>
+                        <td>{{ r.phone or '—' }}</td>
+                        <td>
+                            <span class="badge {% if r.priority_label == 'Emergency' %}text-bg-danger{% elif r.priority_label == 'Normal' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">
+                                {{ r.priority_label }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <form method="POST" action="{{ url_for('check_in', reg_id = r.id) }}" class="d-flex gap-1">
+                                    <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                    <select name="priority_label" class="form-select form-select-sm w-auto">
+                                        {% for priority in priority_labels %}
+                                        <option value="{{ priority }}" {% if priority == r.priority_label %}selected{% endif %}>{{ priority }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-success btn-sm">Check in</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('cancel_registration', reg_id = r.id) }}">
+                                    <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-muted">
+            <i class="bi bi-check2-circle me-1 text-success"></i>Everyone is checked in.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% for block in data.stations %}
+{% set station = block.station %}
+<div class="card queue-section mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="station-index">{{ station.sequence }}</span>
+            <div>
+                <strong>{{ station.name }}</strong>
+                <span class="text-muted small d-block">
+                    {{ station.active_counters }} counter{{ '' if station.active_counters == 1 else 's' }}
+                </span>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge text-bg-primary">{{ block.waiting|length }} waiting</span>
+            <form method="POST" action="{{ url_for('call_next', camp_id = camp.id) }}">
+                <input type="hidden" name="station_id" value="{{ station.id }}">
+                <button type="submit" class="btn btn-warning btn-sm">
+                    <i class="bi bi-megaphone me-1"></i>Call Next
+                </button>
+            </form>
+        </div>
+    </div>
+    <div class="card-body p-4">
+        <h2 class="section-label">Waiting</h2>
+        {% if block.waiting %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Queue</th>
+                        <th>Name</th>
+                        <th>Priority</th>
+                        <th>Since</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in block.waiting %}
+                    <tr>
+                        <td><span class="badge text-bg-primary">{{ r|queue_label }}</span></td>
+                        <td class="fw-semibold">{{ r.name }}</td>
+                        <td>
+                            <span class="badge {% if r.priority_label == 'Emergency' %}text-bg-danger{% elif r.priority_label == 'Normal' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">
+                                {{ r.priority_label }}
+                            </span>
+                        </td>
+                        <td>{{ r.checked_in_at.strftime('%H:%M') if r.checked_in_at else '—' }}</td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <form method="POST" action="{{ url_for('no_show_registration', reg_id = r.id) }}">
+                                    <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">No-show</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('cancel_registration', reg_id = r.id) }}">
+                                    <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No one waiting.</p>
+        {% endif %}
+
+        <h2 class="section-label mt-4">Now serving</h2>
+        {% if block.now_serving %}
+        <div class="row g-3">
+            {% for r in block.now_serving %}
+            <div class="col-md-6">
+                <div class="serving-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="serving-number">{{ r|queue_label }}</span>
+                        <span class="badge {% if r.status == STATUS_CALLED %}text-bg-warning{% else %}text-bg-info{% endif %}">
+                            {{ r.status }}
+                        </span>
+                    </div>
+                    <p class="mb-3 mt-2">
+                        <strong>{{ r.name }}</strong> · {{ r.priority_label }}
+                        {% if r.phone %}<span class="text-muted"> · {{ r.phone }}</span>{% endif %}
+                    </p>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% if r.status == STATUS_CALLED %}
+                            <form method="POST" action="{{ url_for('recall_registration', reg_id = r.id) }}">
+                                <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Recall</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('start_registration', reg_id = r.id) }}">
+                                <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                <button type="submit" class="btn btn-info btn-sm">Start consultation</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('no_show_registration', reg_id = r.id) }}">
+                                <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">No-show</button>
+                            </form>
+                        {% elif r.status == STATUS_IN_CONSULTATION %}
+                            <form method="POST" action="{{ url_for('complete_registration', reg_id = r.id) }}">
+                                <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                <button type="submit" class="btn btn-success btn-sm">Complete</button>
+                            </form>
+                            {% if block.next_station %}
+                            <form method="POST" action="{{ url_for('send_next_station', reg_id = r.id) }}">
+                                <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    Send to {{ block.next_station.name }}
+                                </button>
+                            </form>
+                            {% endif %}
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('cancel_registration', reg_id = r.id) }}">
+                            <input type="hidden" name="camp_id" value="{{ camp.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No one is being served.</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

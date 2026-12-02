@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'Edit' if editing else 'Add' }} Camp | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="eyebrow">{{ 'Camp settings' if editing else 'New camp' }}</span>
+    <h1 class="page-title mb-1">{{ 'Edit camp' if editing else 'Add a new camp' }}</h1>
+    <p class="text-muted mb-0">
+        {{ 'Update the schedule, capacity, and queue settings.' if editing else 'Set up the camp details and queue options.' }}
+    </p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form method="POST" class="card form-card">
+            <div class="card-body p-4 p-lg-5">
+                <h2 class="form-section-title">Camp details</h2>
+                <div class="mb-3">
+                    <label for="title" class="form-label">Camp title</label>
+                    <input type="text" class="form-control" id="title" name="title"
+                           value="{{ values.title }}" maxlength="100"
+                           placeholder="Community health camp" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label for="date" class="form-label">Camp date</label>
+                        <input type="date" class="form-control" id="date" name="date"
+                               value="{{ values.date }}" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="queue_prefix" class="form-label">Queue prefix</label>
+                        <input type="text" class="form-control" id="queue_prefix"
+                               name="queue_prefix" value="{{ values.queue_prefix }}"
+                               maxlength="5" pattern="[A-Za-z0-9]+"
+                               title="Letters or numbers only">
+                        <div class="form-text">Used on queue numbers, for example A-001.</div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea class="form-control" id="description" name="description"
+                              rows="3" maxlength="300"
+                              placeholder="What is this camp for?" required>{{ values.description }}</textarea>
+                </div>
+
+                {% if session.get('role') == 'admin' %}
+                <div class="mb-3">
+                    <label for="capacity" class="form-label">Capacity</label>
+                    <input type="number" class="form-control" id="capacity" name="capacity"
+                           value="{{ values.capacity }}" min="1" step="1"
+                           placeholder="Unlimited">
+                    <div class="form-text">Leave blank for unlimited registration.</div>
+                </div>
+
+                <hr class="my-4">
+
+                <h2 class="form-section-title">Time slots (optional)</h2>
+                <p class="text-muted small mb-3">
+                    Fill in all four fields to let patients choose a time slot. Walk-ins
+                    ignore slots but still count toward capacity.
+                </p>
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-3">
+                        <label for="start_time" class="form-label">Start time</label>
+                        <input type="time" class="form-control" id="start_time"
+                               name="start_time" value="{{ values.start_time }}">
+                    </div>
+                    <div class="col-sm-3">
+                        <label for="end_time" class="form-label">End time</label>
+                        <input type="time" class="form-control" id="end_time"
+                               name="end_time" value="{{ values.end_time }}">
+                    </div>
+                    <div class="col-sm-3">
+                        <label for="slot_minutes" class="form-label">Slot length (min)</label>
+                        <input type="number" class="form-control" id="slot_minutes"
+                               name="slot_minutes" value="{{ values.slot_minutes }}"
+                               min="1" step="1" placeholder="15">
+                    </div>
+                    <div class="col-sm-3">
+                        <label for="slot_capacity" class="form-label">Spots per slot</label>
+                        <input type="number" class="form-control" id="slot_capacity"
+                               name="slot_capacity" value="{{ values.slot_capacity }}"
+                               min="1" step="1" placeholder="10">
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="d-flex flex-wrap gap-2 pt-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-check2 me-1"></i>{{ 'Save changes' if editing else 'Add camp' }}
+                    </button>
+                    <a href="{{ url_for('Events') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body p-4">
+                <span class="feature-icon"><i class="bi bi-lightbulb"></i></span>
+                <h2 class="h6">Good to know</h2>
+                <ul class="text-muted small ps-3 mb-0 vstack gap-2">
+                    <li>Queue numbers start at <strong>001</strong> for each camp.</li>
+                    <li>Capacity includes online registrations and walk-ins.</li>
+                    <li>Stations can be added after the camp is created.</li>
+                    <li>Patients track their turn from <strong>My queue</strong>.</li>
+                </ul>
+
+                {% if editing %}
+                <hr>
+                <div class="vstack gap-2">
+                    <a href="{{ url_for('stations', event_id = camp.id) }}"
+                       class="btn btn-outline-dark btn-sm">
+                        <i class="bi bi-signpost-split me-1"></i>Manage stations
+                    </a>
+                    <a href="{{ url_for('staff_queue', camp_id = camp.id) }}"
+                       class="btn btn-outline-dark btn-sm">
+                        <i class="bi bi-people me-1"></i>Queue console
+                    </a>
+                    <a href="{{ url_for('camp_display', camp_id = camp.id) }}"
+                       class="btn btn-outline-dark btn-sm" target="_blank">
+                        <i class="bi bi-display me-1"></i>Display board
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

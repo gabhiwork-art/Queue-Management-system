@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Add staff | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="eyebrow">Team management</span>
+    <h1 class="page-title mb-1">Add a staff member</h1>
+    <p class="text-muted mb-0">Create a login for someone who will help run camps.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form method="POST" class="card form-card">
+            <div class="card-body p-4 p-lg-5">
+                <h2 class="form-section-title">Account details</h2>
+
+                <div class="mb-3">
+                    <label for="Employee_name" class="form-label">Full name</label>
+                    <input type="text" class="form-control" id="Employee_name"
+                           name="Employee_name" placeholder="Alex Morgan" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="Employee_email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="Employee_email"
+                           name="Employee_email" placeholder="alex@example.com" required>
+                    <div class="form-text">This will be used to sign in.</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="Employee_phone" class="form-label">Contact number</label>
+                    <input type="tel" class="form-control" id="Employee_phone"
+                           name="Employee_phone" inputmode="numeric"
+                           pattern="[0-9]{10}" minlength="10" maxlength="10"
+                           title="Enter a 10-digit phone number"
+                           placeholder="9876543210" required>
+                </div>
+
+                <div class="mb-4">
+                    <label for="Employee_password" class="form-label">Password</label>
+                    <input type="password" class="form-control" id="Employee_password"
+                           name="Employee_password" minlength="8" maxlength="12"
+                           title="Enter a password between 8 and 12 characters"
+                           placeholder="8–12 characters" required>
+                    <div class="form-text">The password is stored securely as a hash.</div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-person-plus me-1"></i>Add staff member
+                    </button>
+                    <a href="{{ url_for('employees') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-body p-4">
+                <span class="feature-icon"><i class="bi bi-shield-check"></i></span>
+                <h2 class="h6">Staff access</h2>
+                <p class="text-muted small mb-3">
+                    Staff members can check patients in, call the next queue number,
+                    manage stations, and register walk-ins.
+                </p>
+                <ul class="text-muted small ps-3 mb-0 vstack gap-2">
+                    <li>Staff cannot add or delete other staff accounts.</li>
+                    <li>Admin-only tools stay hidden from staff logins.</li>
+                    <li>Passwords can be changed later by an admin.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

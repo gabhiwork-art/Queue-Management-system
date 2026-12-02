@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block title %}Camps | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+        <span class="eyebrow">Camp directory</span>
+        <h1 class="page-title mb-1">Ongoing camps</h1>
+        <p class="text-muted mb-0">Browse camps and register for a queue number.</p>
+    </div>
+    {% if session.get('role') in ['admin', 'staff'] %}
+        <a href="{{ url_for('add_event') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>Add camp
+        </a>
+    {% endif %}
+</div>
+
+{% if events %}
+    <p class="text-muted small mb-3">{{ events|length }} camp{{ '' if events|length == 1 else 's' }} available</p>
+    <div class="row g-4">
+        {% for camp in events %}
+        <div class="col-md-6 col-xl-4">
+            <article class="card camp-card h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <span class="date-chip">
+                            <i class="bi bi-calendar3"></i>{{ camp.date }}
+                        </span>
+                        {% if camp.capacity is not none %}
+                            {% if camp.is_full %}
+                                <span class="badge text-bg-danger">Full</span>
+                            {% else %}
+                                <span class="badge text-bg-success">{{ camp.capacity - camp.registered_count }} spots left</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="badge text-bg-light">Open</span>
+                        {% endif %}
+                    </div>
+
+                    <h2 class="h5 card-title">{{ camp.title }}</h2>
+                    <p class="card-text text-muted flex-grow-1">{{ camp.description }}</p>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="badge text-bg-light">
+                            <i class="bi bi-hash me-1"></i>Prefix {{ camp.queue_prefix }}
+                        </span>
+                        {% if camp.has_slots %}
+                            <span class="badge text-bg-light">
+                                <i class="bi bi-clock me-1"></i>Time slots
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    {% if camp.capacity is not none %}
+                        {% set pct = ((camp.registered_count / camp.capacity) * 100)|round|int %}
+                        <div class="capacity-block mb-3">
+                            <div class="d-flex justify-content-between small text-muted mb-1">
+                                <span>Capacity</span>
+                                <span>{{ camp.registered_count }} / {{ camp.capacity }}</span>
+                            </div>
+                            <div class="progress" role="progressbar"
+                                 aria-label="Camp capacity"
+                                 aria-valuenow="{{ camp.registered_count }}"
+                                 aria-valuemin="0"
+                                 aria-valuemax="{{ camp.capacity }}">
+                                <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 75 %}bg-warning{% else %}bg-success{% endif %}"
+                                     style="width: {{ [pct, 100]|min }}%"></div>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <div class="d-flex flex-wrap gap-2 mt-auto">
+                        <a href="{{ url_for('register_camp', camp_id = camp.id) }}"
+                           class="btn btn-success btn-sm">
+                            <i class="bi bi-ticket-perforated me-1"></i>Register
+                        </a>
+                        <a href="{{ url_for('camp_display', camp_id = camp.id) }}"
+                           class="btn btn-outline-secondary btn-sm" target="_blank">
+                            <i class="bi bi-display me-1"></i>Display
+                        </a>
+                        {% if session.get('role') in ['admin', 'staff'] %}
+                            <a href="{{ url_for('staff_queue', camp_id = camp.id) }}"
+                               class="btn btn-warning btn-sm">
+                                <i class="bi bi-people me-1"></i>Queue
+                            </a>
+                            <a href="{{ url_for('walk_in', camp_id = camp.id) }}"
+                               class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-person-plus me-1"></i>Walk-in
+                            </a>
+                        {% endif %}
+                        {% if session.get('role') == 'admin' %}
+                            <a href="{{ url_for('edit_event', event_id = camp.id) }}"
+                               class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-pencil me-1"></i>Edit
+                            </a>
+                            <a href="{{ url_for('stations', event_id = camp.id) }}"
+                               class="btn btn-outline-dark btn-sm">
+                                <i class="bi bi-signpost-split me-1"></i>Stations
+                            </a>
+                            <a href="{{ url_for('assign_staff', event_id = camp.id) }}"
+                               class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-person-check me-1"></i>Assign
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <i class="bi bi-calendar2-x"></i>
+        <h2 class="h5 mt-3">No camps yet</h2>
+        <p class="text-muted mb-3">Create the first camp to start registering patients.</p>
+        {% if session.get('role') in ['admin', 'staff'] %}
+            <a href="{{ url_for('add_event') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>Add a camp
+            </a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

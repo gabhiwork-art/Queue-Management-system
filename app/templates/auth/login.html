@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Staff login | Doc Camps{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+    <div class="card auth-card">
+        <div class="card-body p-4 p-lg-5">
+            <div class="text-center mb-4">
+                <span class="brand-mark brand-mark-lg mx-auto mb-3">
+                    <i class="bi bi-heart-pulse-fill"></i>
+                </span>
+                <h1 class="h3 mb-1">Welcome back</h1>
+                <p class="text-muted mb-0">Sign in to manage camps and queues.</p>
+            </div>
+
+            <form method="POST" class="vstack gap-3">
+                <div>
+                    <label class="form-label" for="email">Email</label>
+                    <input type="email" class="form-control form-control-lg" id="email"
+                           name="email" placeholder="you@example.com" required autofocus>
+                </div>
+                <div>
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" class="form-control form-control-lg" id="password"
+                           name="password" placeholder="Your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign in
+                </button>
+            </form>
+
+            <p class="text-center text-muted small mt-4 mb-0">
+                Public visitor?
+                <a href="{{ url_for('Events') }}" class="text-decoration-none">Browse camps</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

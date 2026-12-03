@@ -106,6 +106,7 @@ class Registrations(db.Model):
     )
     checked_in_at = db.Column(db.DateTime, nullable=True)
     called_at = db.Column(db.DateTime, nullable=True)
+    consultation_started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     is_walk_in = db.Column(db.Boolean, nullable=False, default=False,
                            server_default=false())
@@ -148,6 +149,7 @@ class StationVisit(db.Model):
         db.Integer, db.ForeignKey('registrations.id'), nullable=False)
     station_id = db.Column(db.Integer, db.ForeignKey('stations.id'), nullable=False)
     called_at = db.Column(db.DateTime, nullable=True)
+    consultation_started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     outcome = db.Column(db.String(20), nullable=False)  # Completed / No-show
 

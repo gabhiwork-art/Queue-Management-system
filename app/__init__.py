@@ -265,7 +265,21 @@ def create_app(test_config=None):
 
     @app.errorhandler(500)
     def server_error(error):
+        db.session.rollback()
         return render_template('error/500.html'),500
+
+    @app.before_request
+    def refresh_staff_session():
+        user_id = session.get('user_id')
+        if user_id is not None:
+            employee = db.session.get(Employees, user_id)
+            if employee is None:
+                session.pop('user_id', None)
+                session.pop('name', None)
+                session.pop('role', None)
+            else:
+                session['role'] = employee.role
+                session['name'] = employee.name
 
     # ---------------- login / logout (staff + admin only) ----------------
     @app.route("/login", methods=['GET', 'POST'])
@@ -332,6 +346,13 @@ def create_app(test_config=None):
             if not Employee_name.replace(" ", "").isalpha():
                 flash("Enter valid name.", "danger")
                 return render_template('admin/add_staff.html')
+            if len(Employee_name) > 25:
+                flash("Name must be 25 characters or fewer.", "danger")
+                return render_template('admin/add_staff.html')
+            if (len(Employee_email) > 30
+                    or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', Employee_email)):
+                flash("Enter a valid email of 30 characters or fewer.", "danger")
+                return render_template('admin/add_staff.html')
             if len(Employee_password) < 8:
                 flash("Password must be at least 8 characters.", "danger")
                 return render_template('admin/add_staff.html')
@@ -356,6 +377,9 @@ def create_app(test_config=None):
         if session.get('role') != 'admin':
             return redirect(url_for('login'))
         employee = db.get_or_404(Employees, staff_id)
+        if employee.role == 'admin':
+            flash('Admin accounts cannot be deleted here.', 'danger')
+            return redirect(url_for('employees'))
         db.session.delete(employee)
         db.session.commit()
         return redirect(url_for('employees'))
@@ -371,8 +395,17 @@ def create_app(test_config=None):
         all_staff = Employees.query.filter_by(role='staff').all()
 
         if request.method == 'POST':
-            selected_ids = [int(i) for i in request.form.getlist('staff_ids')]
-            event.staff_members = Employees.query.filter(Employees.id.in_(selected_ids)).all()
+            try:
+                selected_ids = {int(i) for i in request.form.getlist('staff_ids')}
+            except ValueError:
+                flash('Choose valid staff members.', 'danger')
+                return redirect(url_for('assign_staff', event_id=event.id))
+            selected = Employees.query.filter(
+                Employees.id.in_(selected_ids), Employees.role == 'staff').all()
+            if len(selected) != len(selected_ids):
+                flash('Choose valid staff members.', 'danger')
+                return redirect(url_for('assign_staff', event_id=event.id))
+            event.staff_members = selected
             db.session.commit()
             flash("Staff assigned successfully.", "success")
             return redirect(url_for('Events'))
@@ -427,6 +460,22 @@ def create_app(test_config=None):
 
         if request.method == 'POST':
             values, errors = _parse_camp_form(request.form)
+            if not errors:
+                # Booked appointment times must remain selectable after edits.
+                proposed = Camps(title=values['title'], date=values['date'],
+                                 description=values['description'])
+                _apply_camp_values(proposed, values)
+                new_times = set(queue_service.camp_slot_datetimes(proposed))
+                for slot in camp.slots:
+                    if slot.booked_count and slot.start_time not in new_times:
+                        errors.append('Cannot remove or move booked time slots.')
+                        break
+                    if (slot.booked_count and proposed.slot_capacity
+                            and slot.booked_count > proposed.slot_capacity):
+                        errors.append('Slot capacity cannot be below existing bookings.')
+                        break
+                if proposed.capacity is not None and proposed.capacity < camp.booked_count:
+                    errors.append('Camp capacity cannot be below existing bookings.')
             if not errors:
                 _apply_camp_values(camp, values)
                 db.session.commit()
@@ -954,7 +1003,8 @@ def create_app(test_config=None):
 
     @app.route("/my-camps", methods=['GET', 'POST'])
     def my_camps():
-        token = request.form.get('token', '').strip().upper() or session.get('token')
+        token = (request.form.get('token', '').strip().upper()
+                 if request.method == 'POST' else session.get('token'))
         regs = []
 
         if token:

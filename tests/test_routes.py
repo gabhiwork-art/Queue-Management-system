@@ -19,7 +19,17 @@ def _register(client, camp_id, name, phone, email=None):
 def test_public_registration_and_my_camps(client, app, camp_id):
     response = _register(client, camp_id, 'Alice', '1111111111')
     assert response.status_code == 200
+    assert response.request.path == '/my-camps'
+    assert response.history[0].status_code == 302
     assert 'A-001' in response.get_data(as_text=True)
+    with app.app_context():
+        token = Registrations.query.filter_by(camp_id=camp_id).one().token
+
+    # The token remains visible after the one-time success flash is consumed.
+    body = client.get('/my-camps').get_data(as_text=True)
+    assert 'Save your token' not in body
+    assert 'Your token' in body
+    assert token in body
 
     response = _register(client, camp_id, 'Bob', '2222222222')
     assert 'A-002' in response.get_data(as_text=True)

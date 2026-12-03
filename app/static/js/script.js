@@ -1,4 +1,11 @@
 document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-progress-width]").forEach(function (bar) {
+        const width = Number(bar.dataset.progressWidth);
+        if (Number.isFinite(width)) {
+            bar.style.width = Math.max(0, Math.min(width, 100)) + "%";
+        }
+    });
+
     // Keep phone inputs numeric on browsers without full pattern enforcement.
     document.querySelectorAll('input[type="tel"]').forEach(function (input) {
         input.addEventListener("input", function () {

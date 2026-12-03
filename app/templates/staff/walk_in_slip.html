@@ -13,10 +13,12 @@
         <div class="slip-number">{{ registration|queue_label }}</div>
         <h2 class="h4 mt-3 mb-1">{{ registration.camp.title }}</h2>
         <p class="text-muted mb-3">{{ registration.camp.date }}</p>
+        <p class="mb-1">Your token: <strong class="font-monospace">{{ registration.token|upper }}</strong></p>
+        <p class="small">Use this token on My Queue to track your turn.</p>
         <p class="mb-1">Priority: <strong>{{ registration.priority_label }}</strong></p>
         {% if registration.checked_in_at %}
         <p class="mb-1">
-            Checked in: {{ registration.checked_in_at.strftime('%I:%M %p').lstrip('0') }}
+            Checked in (UTC): {{ registration.checked_in_at.strftime('%I:%M %p').lstrip('0') }}
         </p>
         {% endif %}
         <p class="slip-note">

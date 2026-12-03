@@ -454,6 +454,10 @@ def _create_registration_once(camp, name, email, phone, priority_label,
                     .order_by(Registrations.id.asc())
                     .first())
     token = existing.token if existing is not None else secrets.token_hex(4).upper()
+    if existing is None:
+        while (db.session.query(Registrations.id)
+               .filter(func.upper(Registrations.token) == token).first()):
+            token = secrets.token_hex(4).upper()
 
     status = STATUS_WAITING if is_walk_in else STATUS_REGISTERED
     checked_in_at = utcnow() if is_walk_in else None
@@ -510,12 +514,19 @@ def transition_status(reg_id, new_status, priority_label=None, station_id=None):
         chosen_station = station_id or registration.station_id
         if chosen_station is None:
             chosen_station = first_station(registration.camp).id
+        station = db.session.get(Station, chosen_station)
+        if (station is None or station.camp_id != registration.camp_id
+                or not station.is_active):
+            raise QueueError('Station not found for this camp.')
         values['station_id'] = chosen_station
 
     elif new_status == STATUS_CALLED:
         values['called_at'] = now
         if registration.station_id is None:
             values['station_id'] = first_station(registration.camp).id
+
+    elif new_status == STATUS_IN_CONSULTATION:
+        values['consultation_started_at'] = now
 
     elif new_status in (STATUS_COMPLETED, STATUS_NO_SHOW):
         values['completed_at'] = now
@@ -559,6 +570,7 @@ def transition_status(reg_id, new_status, priority_label=None, station_id=None):
             registration_id=registration.id,
             station_id=visit_station_id,
             called_at=registration.called_at or registration.checked_in_at,
+            consultation_started_at=registration.consultation_started_at,
             completed_at=now,
             outcome=(STATUS_COMPLETED if new_status == STATUS_COMPLETED
                      else STATUS_NO_SHOW),
@@ -597,8 +609,11 @@ def start_consultation(reg_id):
                    Registrations.id == reg_id,
                    Registrations.status == STATUS_CALLED,
                )
-               .update({Registrations.status: STATUS_IN_CONSULTATION},
-                       synchronize_session=False))
+                .update({
+                    Registrations.status: STATUS_IN_CONSULTATION,
+                    Registrations.consultation_started_at: utcnow(),
+                },
+                        synchronize_session=False))
     if updated != 1:
         db.session.rollback()
         raise InvalidTransitionError(
@@ -705,8 +720,9 @@ def send_to_next_station(reg_id):
                        Registrations.status: STATUS_WAITING,
                        Registrations.station_id: following.id,
                        Registrations.checked_in_at: now,
-                       Registrations.called_at: None,
-                       Registrations.completed_at: None,
+                        Registrations.called_at: None,
+                        Registrations.consultation_started_at: None,
+                        Registrations.completed_at: None,
                    },
                    synchronize_session=False,
                ))
@@ -718,6 +734,7 @@ def send_to_next_station(reg_id):
         registration_id=registration.id,
         station_id=current.id,
         called_at=registration.called_at or registration.checked_in_at,
+        consultation_started_at=registration.consultation_started_at,
         completed_at=now,
         outcome=STATUS_COMPLETED,
     ))
@@ -741,7 +758,7 @@ def people_ahead(registration):
 
 def estimate_wait(camp_id, station_id, ahead):
     """Estimate wait in minutes using recent completed station visits."""
-    if ahead is None or ahead <= 0:
+    if ahead is None:
         return 0
 
     sample_size = current_app.config.get('ETA_SAMPLE_SIZE', 20)
@@ -759,9 +776,9 @@ def estimate_wait(camp_id, station_id, ahead):
               .all())
 
     durations = [
-        (visit.completed_at - visit.called_at).total_seconds() / 60.0
+        (visit.completed_at - (visit.consultation_started_at or visit.called_at)).total_seconds() / 60.0
         for visit in visits
-        if visit.completed_at > visit.called_at
+        if visit.completed_at > (visit.consultation_started_at or visit.called_at)
     ]
     if len(durations) < 3:
         average = default_minutes
@@ -770,7 +787,15 @@ def estimate_wait(camp_id, station_id, ahead):
 
     station = db.session.get(Station, station_id) if station_id else None
     counters = max((station.active_counters if station else 1), 1)
-    return math.ceil(ahead * average / counters)
+    serving = (db.session.query(Registrations)
+               .filter(
+                   Registrations.camp_id == camp_id,
+                   Registrations.station_id == station_id,
+                   Registrations.status.in_([STATUS_CALLED, STATUS_IN_CONSULTATION]),
+               ).count())
+    # Include occupied service positions; the first waiting patient must not
+    # see zero merely because everyone ahead has already been called.
+    return math.ceil(max(ahead + serving, 0) * average / counters)
 
 
 def registration_status(registration):

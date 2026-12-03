@@ -32,11 +32,13 @@
                 <div class="mb-3">
                     <label for="name" class="form-label">Name</label>
                     <input type="text" class="form-control" id="name" name="name"
+                           value="{{ request.form.get('name', '') }}"
                            maxlength="25" placeholder="Patient name" required>
                 </div>
                 <div class="mb-3">
                     <label for="phone" class="form-label">Phone (optional)</label>
                     <input type="text" class="form-control" id="phone" name="phone"
+                           value="{{ request.form.get('phone', '') }}"
                            inputmode="numeric" pattern="[0-9]{10}" minlength="10"
                            maxlength="10" title="Enter a 10-digit phone number"
                            placeholder="9876543210">
@@ -46,7 +48,8 @@
                     <label for="priority_label" class="form-label">Priority</label>
                     <select class="form-select" id="priority_label" name="priority_label">
                         {% for priority in priority_labels %}
-                        <option value="{{ priority }}">{{ priority }}</option>
+                        <option value="{{ priority }}"
+                                {% if request.form.get('priority_label', 'Normal') == priority %}selected{% endif %}>{{ priority }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -54,7 +57,8 @@
                 {% if full and is_admin %}
                 <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" id="override_capacity"
-                           name="override_capacity">
+                           name="override_capacity"
+                           {% if request.form.get('override_capacity') == 'on' %}checked{% endif %}>
                     <label class="form-check-label" for="override_capacity">
                         Override the capacity limit for this walk-in
                     </label>
@@ -62,7 +66,8 @@
                 {% endif %}
 
                 <div class="d-flex flex-wrap gap-2 pt-2">
-                    <button type="submit" class="btn btn-success px-4">
+                    <button type="submit" class="btn btn-success px-4"
+                            {% if full and not is_admin %}disabled{% endif %}>
                         <i class="bi bi-person-plus me-1"></i>Check in walk-in
                     </button>
                     <a href="{{ url_for('staff_queue', camp_id = camp.id) }}"
@@ -83,17 +88,19 @@
                 </p>
 
                 {% if camp.capacity is not none %}
-                    {% set pct = ((camp.registered_count / camp.capacity) * 100)|round|int %}
+                    {% set pct = ((camp.registered_count / camp.capacity) * 100)|round|int if camp.capacity > 0 else 100 %}
                     <div class="capacity-block mb-3">
                         <div class="d-flex justify-content-between small text-muted mb-1">
                             <span>Camp capacity</span>
                             <span>{{ camp.registered_count }} / {{ camp.capacity }}</span>
                         </div>
                         <div class="progress" role="progressbar"
-                             aria-valuenow="{{ camp.registered_count }}"
-                             aria-valuemin="0" aria-valuemax="{{ camp.capacity }}">
+                             aria-label="Camp capacity"
+                             aria-valuetext="{{ camp.registered_count }} of {{ camp.capacity }} places booked"
+                             aria-valuenow="{{ [pct, 100]|min }}"
+                             aria-valuemin="0" aria-valuemax="100">
                             <div class="progress-bar {% if pct >= 100 %}bg-danger{% elif pct >= 75 %}bg-warning{% else %}bg-success{% endif %}"
-                                 style="width: {{ [pct, 100]|min }}%"></div>
+                                 data-progress-width="{{ [pct, 100]|min }}"></div>
                         </div>
                     </div>
                 {% endif %}

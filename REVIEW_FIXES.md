@@ -2,6 +2,8 @@
 
 ## Fixed
 
+- Staff camp lists, registration lists, queue pages/actions, walk-ins, slips, and staff APIs enforce camp assignments. Direct URLs and forged form camp IDs cannot bypass the resource's actual assignment. Removing an assignment takes effect on the next request. Only admins can create camps; staff cannot access the creation page or submit camp creation requests.
+
 - Walk-in slips now show the private lookup token and label UTC check-in times.
 - My Queue automatically refreshes results every five seconds while visible.
 - Empty token submissions no longer silently display the previous lookup.

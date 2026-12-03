@@ -36,13 +36,13 @@ flowchart LR
 | User | Main tasks |
 |---|---|
 | **Patient / public visitor** | Browse camps, register, look up status using a token |
-| **Staff** | Create camps, register walk-ins, check in patients, manage queues |
+| **Staff** | Register walk-ins, check in patients, and manage queues in assigned camps |
 | **Admin** | Staff capabilities plus managing employees, camp settings, stations, and staff assignments |
 | **Display-board viewer** | See queue numbers being served and who is next |
 
 ## Features
 
-- **Camp management** — admins and staff create camps; admins edit capacity, time slots, and stations.
+- **Camp management** — only admins create camps and edit capacity, time slots, and stations.
 - **Queue numbers** — every registration gets a sequential per-camp number displayed as `{queue_prefix}-{number:03d}` (for example `A-001`).
 - **Queue lifecycle** — `Registered → Waiting → Called → In Consultation → Completed`, plus `No-show` and `Cancelled`. Invalid transitions are rejected with a flash message.
 - **Priority ordering** — `Emergency` (weight 2), `Senior citizen` / `Pregnant` / `Disabled` (weight 1), and `Normal` (weight 0). Ties are ordered by check-in time, then registration id.
@@ -53,7 +53,7 @@ flowchart LR
 - **Stations** — admin CRUD for station name, sequence, active counters, and active/inactive state. Camps without stations automatically get a default `Main` station. A station cannot be deactivated while patients are waiting, called, or in consultation there.
 - **Capacity and time slots** — optional camp capacity and slot configuration with race-safe counters. Cancelled registrations free capacity.
 - **Token lookup** — the existing 8-character hex token remains the private lookup key for `/my-camps`; one token is reused per phone number.
-- **Role-based access** — public visitor, `staff`, and `admin`. Existing access rules are preserved.
+- **Role-based access** — only admins create camps and manage all camps; staff lists, patient records, queue actions, slips, and staff APIs are restricted to assigned camps. Public browsing and registration remain available.
 - **Password hashing** — Werkzeug hashes; legacy plaintext passwords are upgraded on the next successful login.
 - **Migrations and tests** — Flask-Migrate/Alembic for every schema change and a pytest suite for queue logic, routes, capacity, concurrency, and APIs.
 

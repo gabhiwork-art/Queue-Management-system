@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from app import queue_service
-from app.models import CampSlot, Camps, Registrations, Station, StationVisit, db
+from app.models import CampSlot, Camps, Employees, Registrations, Station, StationVisit, db
 
 
 def _register(client, camp_id, name, phone, email=None):
@@ -153,6 +153,11 @@ def test_walk_in_duplicate_phone(admin_client, app, camp_id):
 def test_walk_in_capacity_and_admin_override(admin_client, staff_client,
                                             app, make_camp):
     camp_id = make_camp(capacity=1)
+    with app.app_context():
+        camp = db.session.get(Camps, camp_id)
+        camp.staff_members.append(
+            Employees.query.filter_by(role='staff').one())
+        db.session.commit()
     _register(admin_client, camp_id, 'Alice', '1111111111')
 
     response = staff_client.post(

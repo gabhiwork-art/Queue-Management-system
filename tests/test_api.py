@@ -68,7 +68,8 @@ def test_registration_status_api_by_token(client, app, camp_id):
 
 
 def test_staff_queue_api_requires_staff_login(staff_client, client,
-                                              app, camp_id):
+                                              app, assigned_camp_id):
+    camp_id = assigned_camp_id
     _seed_waiting(app, camp_id, ['Alice'])
 
     response = client.get(f'/api/camps/{camp_id}/staff-queue')

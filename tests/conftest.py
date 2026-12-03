@@ -95,3 +95,12 @@ def make_camp(app):
 @pytest.fixture()
 def camp_id(make_camp):
     return make_camp()
+
+
+@pytest.fixture()
+def assigned_camp_id(app, camp_id):
+    with app.app_context():
+        camp = db.session.get(Camps, camp_id)
+        camp.staff_members.append(Employees.query.filter_by(role='staff').one())
+        db.session.commit()
+    return camp_id

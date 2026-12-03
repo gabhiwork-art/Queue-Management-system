@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy import event, func, inspect
 
-from flask import Flask , render_template , request , redirect ,url_for,flash,session, jsonify
+from flask import Flask , render_template , request , redirect ,url_for,flash,session, jsonify, abort
 from flask_migrate import Migrate
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -281,6 +281,30 @@ def create_app(test_config=None):
                 session['role'] = employee.role
                 session['name'] = employee.name
 
+    @app.before_request
+    def enforce_staff_camp_assignment():
+        """Protect both reads and writes, using the resource's actual camp."""
+        if session.get('role') != 'staff':
+            return
+        if not (request.path.startswith('/staff/')
+                or request.endpoint == 'api_staff_queue'):
+            return
+        args = request.view_args or {}
+        camp_id = args.get('camp_id')
+        if 'reg_id' in args:
+            registration = db.get_or_404(Registrations, args['reg_id'])
+            camp_id = registration.camp_id
+        if camp_id is None:
+            return  # Collection routes apply their own assignment filter.
+        assigned = Camps.query.filter(
+            Camps.id == camp_id,
+            Camps.staff_members.any(Employees.id == session.get('user_id')),
+        ).first()
+        if assigned is None:
+            if request.endpoint == 'api_staff_queue':
+                return jsonify({'error': 'You are not assigned to this camp.'}), 403
+            abort(403, description='You are not assigned to this camp.')
+
     # ---------------- login / logout (staff + admin only) ----------------
     @app.route("/login", methods=['GET', 'POST'])
     def login():
@@ -415,14 +439,20 @@ def create_app(test_config=None):
 # ---------------------------------EVENTS---------------------------------------------------------------------  
     @app.route('/home/events')
     def Events():
-        events = Camps.query.all()
+        query = Camps.query
+        if session.get('role') == 'staff':
+            query = query.filter(
+                Camps.staff_members.any(Employees.id == session.get('user_id')))
+        events = query.all()
         return render_template('admin/events.html',events = events)
 
-# ---------------------------------ADD EVENTS (STAFF + ADMIN)--------------------------------------------------
+# ---------------------------------ADD EVENTS (ADMIN ONLY)--------------------------------------------------
 
     @app.route("/home/events/add_event", methods = ['GET','POST'])
     def add_event():
-        if session.get('role') not in ['admin', 'staff']:
+        if session.get('role') == 'staff':
+            abort(403, description='Only admins can create camps.')
+        if session.get('role') != 'admin':
             return redirect(url_for('login'))
 
         values = _empty_camp_values()
@@ -639,9 +669,12 @@ def create_app(test_config=None):
         if session.get('role') not in ['admin', 'staff']:    # staff or admin
             return redirect(url_for('login'))
 
-        regs = (Registrations.query
-                .order_by(Registrations.camp_id, Registrations.queue_number)
-                .all())
+        query = Registrations.query
+        if session.get('role') == 'staff':
+            query = query.filter(Registrations.camp.has(
+                Camps.staff_members.any(Employees.id == session.get('user_id'))))
+        regs = query.order_by(
+            Registrations.camp_id, Registrations.queue_number).all()
         return render_template(
             'staff/registrations.html',
             regs=regs,

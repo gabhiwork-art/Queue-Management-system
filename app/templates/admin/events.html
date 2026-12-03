@@ -7,9 +7,15 @@
     <div>
         <span class="eyebrow">Camp directory</span>
         <h1 class="page-title mb-1">Camps</h1>
-        <p class="text-muted mb-0">Browse camps and register for a queue number.</p>
+        <p class="text-muted mb-0">
+            {% if session.get('role') == 'staff' %}
+            Manage the camps assigned to you.
+            {% else %}
+            Browse camps and register for a queue number.
+            {% endif %}
+        </p>
     </div>
-    {% if session.get('role') in ['admin', 'staff'] %}
+    {% if session.get('role') == 'admin' %}
         <a href="{{ url_for('add_event') }}" class="btn btn-primary">
             <i class="bi bi-plus-lg me-1"></i>Add camp
         </a>
@@ -119,9 +125,14 @@
 {% else %}
     <div class="empty-state">
         <i class="bi bi-calendar2-x"></i>
+        {% if session.get('role') == 'staff' %}
+        <h2 class="h5 mt-3">No assigned camps</h2>
+        <p class="text-muted mb-3">Ask an admin to assign you to a camp.</p>
+        {% else %}
         <h2 class="h5 mt-3">No camps yet</h2>
         <p class="text-muted mb-3">No camps are listed yet.</p>
-        {% if session.get('role') in ['admin', 'staff'] %}
+        {% endif %}
+        {% if session.get('role') == 'admin' %}
             <a href="{{ url_for('add_event') }}" class="btn btn-primary">
                 <i class="bi bi-plus-lg me-1"></i>Add a camp
             </a>
